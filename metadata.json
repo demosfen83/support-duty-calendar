@@ -1,0 +1,5 @@
+{
+  "name": "Календарь смен техпода",
+  "description": "An application to generate a monthly duty roster calendar in HTML format for two support engineers. Users can select a year and month to generate a schedule based on a recurring pattern.",
+  "requestFramePermissions": []
+}

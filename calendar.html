@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Генератор графика дежурств</title>
+<style>
+  /* ===== Стили самого приложения (не попадают в скопированный код) ===== */
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    background: #f1f5f9;
+    color: #1e293b;
+    line-height: 1.5;
+  }
+  .app-header { text-align: center; padding: 32px 16px 8px; }
+  .app-header h1 { margin: 0 0 6px; font-size: 28px; color: #0f172a; }
+  .app-header p  { margin: 0; color: #64748b; }
+  .app-wrap { max-width: 1100px; margin: 0 auto; padding: 24px 16px 64px; }
+
+  .app-card {
+    background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;
+    padding: 20px; margin-bottom: 24px; box-shadow: 0 1px 3px rgba(0,0,0,.04);
+  }
+  .app-card h2 {
+    margin: 0 0 16px; font-size: 18px; color: #334155;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .app-card h2 .hint { font-size: 13px; font-weight: 400; color: #94a3b8; }
+
+  .app-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+  .app-field label { display: block; font-size: 13px; font-weight: 500; color: #475569; margin-bottom: 6px; }
+  .app-field input, .app-field select {
+    width: 100%; padding: 8px 10px; font-size: 14px;
+    border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #1e293b;
+  }
+  .app-field input:focus, .app-field select:focus { outline: none; border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,.15); }
+  .app-field .help { font-size: 12px; color: #94a3b8; margin-top: 4px; }
+
+  .app-actions { margin-top: 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .app-btn {
+    padding: 8px 16px; font-size: 14px; font-weight: 500; border: none; border-radius: 8px;
+    cursor: pointer; background: #6366f1; color: #fff; transition: background .15s;
+  }
+  .app-btn:hover { background: #4f46e5; }
+  .app-btn.ghost { background: #fff; color: #475569; border: 1px solid #cbd5e1; }
+  .app-btn.ghost:hover { background: #f8fafc; }
+  .app-legend { display: flex; gap: 16px; font-size: 13px; color: #64748b; flex-wrap: wrap; }
+  .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: middle; border: 1px solid rgba(0,0,0,.1); }
+  .swatch.a { background: #fff0b3; }
+  .swatch.b { background: #d4edda; }
+
+  .app-preview { overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #fff; }
+
+  .app-code-wrap { position: relative; }
+  textarea.app-code {
+    width: 100%; height: 320px; padding: 16px; font-family: "Cascadia Code", Consolas, monospace;
+    font-size: 12px; background: #0f172a; color: #e2e8f0; border: 1px solid #334155;
+    border-radius: 8px; resize: vertical; line-height: 1.5;
+  }
+  textarea.app-code:focus { outline: none; border-color: #6366f1; }
+  .app-copy {
+    position: absolute; top: 10px; right: 10px; padding: 7px 14px; font-size: 13px; font-weight: 600;
+    border: none; border-radius: 7px; cursor: pointer; background: #6366f1; color: #fff;
+  }
+  .app-copy:hover { background: #4f46e5; }
+  .app-copy.ok { background: #16a34a; }
+</style>
+</head>
+<body>
+  <header class="app-header">
+    <h1>Генератор графика дежурств</h1>
+    <p>Настройте сотрудников и дату отсчёта, выберите месяц — скопируйте готовый HTML для вставки на вики.</p>
+  </header>
+
+  <main class="app-wrap">
+    <!-- Настройки -->
+    <section class="app-card">
+      <h2>Настройки</h2>
+      <div class="app-grid">
+        <div class="app-field">
+          <label for="nameA">Первый сотрудник (A)</label>
+          <input id="nameA" type="text" value="Иван Иванов" />
+        </div>
+        <div class="app-field">
+          <label for="nameB">Второй сотрудник (B)</label>
+          <input id="nameB" type="text" value="Пётр Петров" />
+        </div>
+        <div class="app-field">
+          <label for="refDate">Дата отсчёта</label>
+          <input id="refDate" type="date" value="2025-11-04" />
+          <div class="help">День, когда выбранный ниже сотрудник начинает двухдневную смену. От неё ведётся расчёт цикла 2/2.</div>
+        </div>
+        <div class="app-field">
+          <label for="firstPick">Кто начинает смену в дату отсчёта</label>
+          <select id="firstPick">
+            <option value="A">Первый сотрудник (A)</option>
+            <option value="B">Второй сотрудник (B)</option>
+          </select>
+        </div>
+      </div>
+      <div class="app-actions">
+        <button class="app-btn ghost" id="resetBtn">Сбросить настройки</button>
+        <div class="app-legend">
+          <span><span class="swatch a"></span>Сотрудник A</span>
+          <span><span class="swatch b"></span>Сотрудник B</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Выбор месяца -->
+    <section class="app-card">
+      <h2>Месяц и год</h2>
+      <div class="app-grid">
+        <div class="app-field">
+          <label for="monthSel">Месяц</label>
+          <select id="monthSel"></select>
+        </div>
+        <div class="app-field">
+          <label for="yearSel">Год</label>
+          <input id="yearSel" type="number" min="2000" max="2100" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Предпросмотр -->
+    <section class="app-card">
+      <h2>Предпросмотр</h2>
+      <div class="app-preview" id="preview"></div>
+    </section>
+
+    <!-- HTML-код -->
+    <section class="app-card">
+      <h2>HTML-код <span class="hint">вставьте в виджет «HTML-код» на Яндекс.Вики</span></h2>
+      <div class="app-code-wrap">
+        <textarea class="app-code" id="code" readonly></textarea>
+        <button class="app-copy" id="copyBtn">Копировать</button>
+      </div>
+    </section>
+  </main>
+
+<script>
+"use strict";
+
+// ===== Константы =====
+const MONTH_NAMES = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+const DAY_NAMES   = ['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
+
+const DEFAULTS = { nameA: 'Иван Иванов', nameB: 'Пётр Петров', refDate: '2025-11-04', firstPick: 'A' };
+const STORAGE_KEY = 'dutyCalendarSettings';
+
+// ===== Утилиты =====
+const $ = (id) => document.getElementById(id);
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// Дата отсчёта -> UTC полночь (устойчиво к часовым поясам)
+function parseRefDate(value) {
+  const [y, m, d] = value.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d));
+}
+
+// Кто дежурит в указанную дату. Возвращает 'A' или 'B' по циклу 2 рабочих / 2 выходных.
+function getOnDuty(date, refUtc, firstPick) {
+  const check = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const diffDays = Math.floor((check.getTime() - refUtc.getTime()) / 86400000);
+  const idx = ((diffDays % 4) + 4) % 4; // 0,1 — первая половина цикла; 2,3 — вторая
+  const first = idx === 0 || idx === 1;
+  if (firstPick === 'A') return first ? 'A' : 'B';
+  return first ? 'B' : 'A';
+}
+
+// Построение массива дней месяца с дополнением соседних месяцев до полных недель.
+function generateCalendarData(year, month, refUtc, firstPick) {
+  const days = [];
+  const first = new Date(year, month, 1);
+  const last  = new Date(year, month + 1, 0);
+  const startDayOfWeek = (first.getDay() + 6) % 7; // понедельник = 0
+  const endDayOfMonth  = last.getDate();
+
+  // Дни предыдущего месяца
+  const prevMonthLastDay = new Date(year, month, 0).getDate();
+  for (let i = startDayOfWeek; i > 0; i--) {
+    const day = prevMonthLastDay - i + 1;
+    days.push({ date: new Date(year, month - 1, day), dayOfMonth: day, isCurrentMonth: false, isWeekend: false, onDuty: null });
+  }
+  // Дни текущего месяца
+  for (let i = 1; i <= endDayOfMonth; i++) {
+    const date = new Date(year, month, i);
+    const dow  = (date.getDay() + 6) % 7;
+    days.push({ date, dayOfMonth: i, isCurrentMonth: true, isWeekend: dow === 5 || dow === 6, onDuty: getOnDuty(date, refUtc, firstPick) });
+  }
+  // Дни следующего месяца
+  const next = (7 - (days.length % 7)) % 7;
+  for (let i = 1; i <= next; i++) {
+    days.push({ date: new Date(year, month + 1, i), dayOfMonth: i, isCurrentMonth: false, isWeekend: false, onDuty: null });
+  }
+  return days;
+}
+
+function splitIntoWeeks(days) {
+  const weeks = [];
+  for (let i = 0; i < days.length; i += 7) weeks.push(days.slice(i, i + 7));
+  return weeks;
+}
+
+// ===== Генерация копируемого HTML-фрагмента =====
+// Классы нейтральные (.duty-a/.duty-b) — смена имён не требует правки стилей.
+function generateHtmlString(weeks, year, month, nameA, nameB) {
+  const caption = `${MONTH_NAMES[month]} ${year}`;
+
+  const styles = `<style>
+.duty-calendar { width: 100%; max-width: 950px; border-collapse: collapse; font-family: Arial, sans-serif; color: #333; margin: 0 auto; }
+.duty-calendar caption { font-size: 1.5em; font-weight: bold; padding: 10px 0; }
+.duty-calendar th { background: #f0f0f0; padding: 10px 5px; text-align: center; border: 1px solid #ddd; }
+.duty-calendar td { height: 100px; padding: 5px; vertical-align: top; border: 1px solid #ddd; background: #fff; font-size: 0.9em; }
+.duty-date { font-weight: bold; font-size: 1.1em; color: #333; display: block; margin-bottom: 8px; }
+.duty-a, .duty-b { display: block; padding: 3px 2px; margin: 2px 0; border-radius: 4px; font-size: 0.85em; line-height: 1.2; text-align: center; word-wrap: break-word; }
+.duty-a { background: #fff0b3; color: #8a6d3b; border: 1px solid #ffe080; }
+.duty-b { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+.duty-weekend { background: #f9f9f9; }
+.duty-outside { background: #eee; color: #aaa; }
+</style>`;
+
+  const head = `        <thead>
+            <tr>${DAY_NAMES.map((d) => `<th>${d}</th>`).join('')}</tr>
+        </thead>`;
+
+  const bodyRows = weeks.map(week => {
+    const cells = week.map(day => {
+      if (!day.isCurrentMonth) return `                <td class="duty-outside">${day.dayOfMonth}</td>`;
+      const cls = day.isWeekend ? ' class="duty-weekend"' : '';
+      let duty = '';
+      if (day.onDuty === 'A')      duty = `<div class="duty-a">${escapeHtml(nameA)}</div>`;
+      else if (day.onDuty === 'B') duty = `<div class="duty-b">${escapeHtml(nameB)}</div>`;
+      return `                <td${cls}><span class="duty-date">${day.dayOfMonth}</span>${duty}</td>`;
+    }).join('\n');
+    return `            <tr>\n${cells}\n            </tr>`;
+  }).join('\n');
+
+  const body = `        <tbody>
+${bodyRows}
+        </tbody>`;
+
+  return `${styles}
+<table class="duty-calendar">
+    <caption>${caption}</caption>
+${head}
+${body}
+</table>`;
+}
+
+// ===== Состояние / localStorage =====
+function loadSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    return { ...DEFAULTS, ...saved };
+  } catch { return { ...DEFAULTS }; }
+}
+function saveSettings(s) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch {}
+}
+
+// ===== Отрисовка =====
+function render() {
+  const nameA = $('nameA').value.trim() || DEFAULTS.nameA;
+  const nameB = $('nameB').value.trim() || DEFAULTS.nameB;
+  const refDate = $('refDate').value || DEFAULTS.refDate;
+  const firstPick = $('firstPick').value;
+  const year  = parseInt($('yearSel').value, 10) || new Date().getFullYear();
+  const month = parseInt($('monthSel').value, 10);
+
+  const refUtc = parseRefDate(refDate);
+  const weeks = splitIntoWeeks(generateCalendarData(year, month, refUtc, firstPick));
+  const html = generateHtmlString(weeks, year, month, nameA, nameB);
+
+  // Предпросмотр = ровно тот фрагмент, что копируется
+  $('preview').innerHTML = html;
+  $('code').value = html;
+}
+
+function persist() {
+  saveSettings({
+    nameA: $('nameA').value, nameB: $('nameB').value,
+    refDate: $('refDate').value, firstPick: $('firstPick').value
+  });
+}
+
+// ===== Инициализация =====
+function init() {
+  // Заполнить селект месяцев
+  const monthSel = $('monthSel');
+  MONTH_NAMES.forEach((name, i) => {
+    const opt = document.createElement('option');
+    opt.value = i; opt.textContent = name;
+    monthSel.appendChild(opt);
+  });
+
+  // Применить настройки (имена, дата отсчёта, порядок)
+  const s = loadSettings();
+  $('nameA').value = s.nameA; $('nameB').value = s.nameB;
+  $('refDate').value = s.refDate; $('firstPick').value = s.firstPick;
+
+  // Текущие месяц/год (на 1 августа откроется август)
+  const now = new Date();
+  $('yearSel').value = now.getFullYear();
+  $('monthSel').value = now.getMonth();
+
+  // События: любые изменения → пересчёт + сохранение настроек
+  ['nameA','nameB','refDate','firstPick','monthSel','yearSel'].forEach(id => {
+    $(id).addEventListener('input', () => { persist(); render(); });
+    $(id).addEventListener('change', () => { persist(); render(); });
+  });
+
+  // Сброс настроек
+  $('resetBtn').addEventListener('click', () => {
+    $('nameA').value = DEFAULTS.nameA; $('nameB').value = DEFAULTS.nameB;
+    $('refDate').value = DEFAULTS.refDate; $('firstPick').value = DEFAULTS.firstPick;
+    persist(); render();
+  });
+
+  // Копирование
+  $('copyBtn').addEventListener('click', async () => {
+    const btn = $('copyBtn');
+    const text = $('code').value;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Фолбэк для старых браузеров / file://
+      const ta = $('code'); ta.select(); document.execCommand('copy'); ta.setSelectionRange(0, 0);
+    }
+    btn.textContent = 'Скопировано!'; btn.classList.add('ok');
+    setTimeout(() => { btn.textContent = 'Копировать'; btn.classList.remove('ok'); }, 2000);
+  });
+
+  render();
+}
+
+init();
+</script>
+</body>
+</html>
